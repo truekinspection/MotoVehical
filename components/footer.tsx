@@ -11,6 +11,7 @@ const columns = [
       { title: "Sample Report", href: "/sample" },
       { title: "Pricing", href: "/#pricing" },
       { title: "Contact", href: "/#contact" },
+      { title: "Account Activity", href: "/account-activity" },
     ],
   },
   {

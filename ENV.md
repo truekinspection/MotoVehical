@@ -33,8 +33,8 @@ Report price is fixed in code at **$69** (`6900` cents).
 |---|---|
 | `CLEARVIN_ENV` | `test` or `production` (defaults: non-prod → test, `NODE_ENV=production` → production) |
 | `CLEARVIN_TEST_TOKEN` | Static JWT for ClearVIN **test** mode |
-| `CLEARVIN_EMAIL` | Vendor login email (production) |
-| `CLEARVIN_PASSWORD` | Vendor login password (production) |
+| `CLEARVIN_EMAIL` | Vendor login email (production; also used by `/account-activity` stats) |
+| `CLEARVIN_PASSWORD` | Vendor login password (production; also used by `/account-activity` stats) |
 
 ### Dev / test VIN policy
 
