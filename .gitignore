@@ -42,3 +42,6 @@ next-env.d.ts
 
 # prisma
 /prisma/generated
+
+# local reference projects (not part of Motov app)
+/stripe-truek-inspection

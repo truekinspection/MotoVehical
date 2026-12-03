@@ -1,0 +1,23 @@
+import "server-only";
+
+import { Resend } from "resend";
+import { BRAND_NAME } from "@/lib/constants";
+
+/** Resend `from` address with display name when env is a bare email. */
+export function getResendFrom(): string {
+  const raw = process.env.RESEND_EMAIL?.trim();
+  if (!raw) return `${BRAND_NAME} <noreply@motovehicle.com>`;
+  if (raw.includes("<") && raw.includes(">")) return raw;
+  return `${BRAND_NAME} <${raw}>`;
+}
+
+export function getResendApiKey(): string | null {
+  const key = process.env.RESEND_API_KEY?.trim();
+  return key && key.length > 0 ? key : null;
+}
+
+export function createResendClient(): Resend | null {
+  const apiKey = getResendApiKey();
+  if (!apiKey) return null;
+  return new Resend(apiKey);
+}

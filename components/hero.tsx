@@ -68,7 +68,7 @@ export function Hero() {
       </div>
 
       <Reveal>
-        <div className="relative z-20 mt-8 border-t border-black/5 bg-background md:mt-10">
+        <div className="relative z-20 mt-4 border-t border-black/5 bg-background">
           <div className="mx-auto grid max-w-7xl grid-cols-3 divide-x divide-border px-5 md:px-8 xl:px-10">
             {stats.map((stat) => (
               <div

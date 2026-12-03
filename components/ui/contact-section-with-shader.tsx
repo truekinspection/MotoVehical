@@ -17,12 +17,14 @@ type ContactSectionWithShaderProps = {
   testimonials: ContactTestimonial[];
   shaderColors?: string[];
   className?: string;
+  status?: "idle" | "loading" | "success" | "error";
+  errorMessage?: string | null;
   onSubmit?: (data: {
     name: string;
     email: string;
     phone: string;
     message: string;
-  }) => void;
+  }) => void | Promise<void>;
 };
 
 const defaultColors = [
@@ -37,10 +39,11 @@ export function ContactSectionWithShader({
   testimonials,
   shaderColors = defaultColors,
   className,
+  status = "idle",
+  errorMessage = null,
   onSubmit,
 }: ContactSectionWithShaderProps) {
   const [index, setIndex] = useState(0);
-  const [submitted, setSubmitted] = useState(false);
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -56,11 +59,13 @@ export function ContactSectionWithShader({
     return () => window.clearInterval(id);
   }, [testimonials.length]);
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    onSubmit?.(form);
-    setSubmitted(true);
+    await onSubmit?.(form);
   }
+
+  const submitted = status === "success";
+  const loading = status === "loading";
 
   const active = testimonials[index] ?? testimonials[0];
 
@@ -141,13 +146,13 @@ export function ContactSectionWithShader({
             Contact Us
           </h2>
           <p className="mt-2 text-sm text-muted-foreground md:text-base">
-            Reach out and we&apos;ll get back to you at the speed of light.
+            Reach out and we&apos;ll respond within 6–12 working hours.
           </p>
 
           {submitted ? (
             <div className="mt-8 rounded-2xl bg-secondary p-5 text-sm text-secondary-foreground">
-              Thanks — your message was captured for this demo. No email was
-              sent yet.
+              Thanks — we received your message and will get back to you within
+              6–12 working hours.
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="mt-8 space-y-4">
@@ -191,12 +196,18 @@ export function ContactSectionWithShader({
                   className="w-full rounded-xl border border-input bg-transparent px-3 py-2.5 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                 />
               </div>
+              {errorMessage ? (
+                <p className="text-sm text-destructive" role="alert">
+                  {errorMessage}
+                </p>
+              ) : null}
               <Button
                 type="submit"
                 className="mt-2 h-12 w-full rounded-full text-base font-bold"
                 size="lg"
+                disabled={loading}
               >
-                Submit
+                {loading ? "Sending…" : "Submit"}
               </Button>
             </form>
           )}

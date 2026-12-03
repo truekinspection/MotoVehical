@@ -1,30 +1,37 @@
 "use client";
 
+import { useState } from "react";
+import { handleContactForm } from "@/actions/contact";
 import { Reveal } from "@/components/reveal";
 import { ContactSectionWithShader } from "@/components/ui/contact-section-with-shader";
 
 const testimonials = [
   {
     quote:
-      "The ownership and odometer timeline made it obvious the listing mileage didn't line up. Saved me from a bad private-party deal.",
-    name: "Alex Rivera",
-    role: "Buyer · Austin, TX",
+      "The MotoVehical report showed a title brand the seller never mentioned. I walked away and avoided a salvage headache.",
+    name: "Dana Ortiz",
+    role: "Private-party buyer · Denver, CO",
   },
   {
     quote:
-      "Title brands and recall status were right where I needed them. I negotiated $1,800 off after the accident record showed up.",
-    name: "Priya Shah",
-    role: "Buyer · Jersey City, NJ",
+      "Odometer timeline + recall status in one place. I used the market value range to negotiate $1,200 off at the dealer.",
+    name: "Chris Nguyen",
+    role: "Used-car shopper · Seattle, WA",
   },
   {
     quote:
-      "Clean layout, fast VIN check, and the market value range helped me walk into the dealer with a real number.",
-    name: "Marcus Cole",
-    role: "Buyer · Phoenix, AZ",
+      "Fast VIN check, clear ownership history, and a report link I could reopen for days. Exactly what I needed before wiring money.",
+    name: "Samira Haddad",
+    role: "Out-of-state buyer · Atlanta, GA",
   },
 ];
 
 export function Contact() {
+  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">(
+    "idle",
+  );
+  const [error, setError] = useState<string | null>(null);
+
   return (
     <div id="contact">
       <Reveal>
@@ -37,6 +44,24 @@ export function Contact() {
             "var(--brand-blue-dark)",
             "var(--brand-blue-ghost)",
           ]}
+          status={status}
+          errorMessage={error}
+          onSubmit={async (data) => {
+            setStatus("loading");
+            setError(null);
+            try {
+              const result = await handleContactForm(data);
+              if (!result.success) {
+                setStatus("error");
+                setError(result.error);
+                return;
+              }
+              setStatus("success");
+            } catch {
+              setStatus("error");
+              setError("We could not send your message. Please try again.");
+            }
+          }}
         />
       </Reveal>
     </div>

@@ -2,15 +2,18 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import {
   CheckCircle2,
-  CreditCard,
   Loader2,
   ShieldCheck,
-  WalletCards,
   XCircle,
 } from "lucide-react";
+import { handleReportRequest } from "@/actions/report";
+import { fetchClearVinReport, verifyClearVinVin } from "@/actions/clearvin";
+import { finalizeReportPurchase } from "@/actions/finalize-report-purchase";
+import { PaymentWrapper } from "@/components/payment-wrapper";
+import { Reveal } from "@/components/reveal";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,22 +25,19 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { REPORT_PRICE_DISPLAY } from "@/lib/constants";
 import {
-  createDummyReport,
-  DEMO_VIN,
-  REPORT_STORAGE_KEY,
-} from "@/lib/dummy-report";
+  CLEARVIN_APPROVED_TEST_VINS,
+  isClearVinTestMode,
+} from "@/lib/clearvin/constants";
 import {
-  isSafeEmail,
-  isSafeName,
-  isSafePhone,
-  isSafeVin,
   sanitizeEmail,
   sanitizeName,
   sanitizePhone,
   sanitizeVin,
 } from "@/lib/input-sanitize";
-import { Reveal } from "@/components/reveal";
+import { getReportFormSchema } from "@/lib/validation/schemas";
+import { getVinValidationError, normalizeVin } from "@/lib/vin-validation";
 import { cn } from "@/lib/utils";
 
 type FormState = {
@@ -47,8 +47,10 @@ type FormState = {
   vin: string;
 };
 
-type OnboardingStep = "notify" | "validate" | "payment";
+type OnboardingStep = "notify" | "validate" | "payment" | "generating";
 type VinCheckStatus = "idle" | "loading" | "valid" | "invalid";
+
+const DEMO_TEST_VIN = CLEARVIN_APPROVED_TEST_VINS[0] ?? "5TDYK3DC8DS290235";
 
 const initialForm: FormState = {
   name: "",
@@ -61,12 +63,24 @@ export function CtaGetYourReport() {
   const router = useRouter();
   const [form, setForm] = useState<FormState>(initialForm);
   const [errors, setErrors] = useState<Partial<FormState>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<OnboardingStep>("notify");
   const [vinInput, setVinInput] = useState("");
   const [vinStatus, setVinStatus] = useState<VinCheckStatus>("idle");
-  const [paying, setPaying] = useState(false);
+  const [vinError, setVinError] = useState<string | null>(null);
+  const [vehicle, setVehicle] = useState<{
+    year?: string;
+    make?: string;
+    model?: string;
+  } | null>(null);
   const [notifyDone, setNotifyDone] = useState(false);
+  const [generatingError, setGeneratingError] = useState<string | null>(null);
+
+  const nameParts = form.name.trim().split(/\s+/).filter(Boolean);
+  const firstName = nameParts[0] || "";
+  const lastName = nameParts.slice(1).join(" ") || "";
 
   function updateField<K extends keyof FormState>(key: K, value: FormState[K]) {
     let next = value;
@@ -91,73 +105,137 @@ export function CtaGetYourReport() {
     }
     setForm((prev) => ({ ...prev, [key]: next }));
     setErrors((prev) => ({ ...prev, [key]: undefined }));
+    setFormError(null);
   }
 
-  function validateForm() {
+  function validateFormLocal() {
+    const result = getReportFormSchema.safeParse(form);
+    if (result.success) {
+      setErrors({});
+      return true;
+    }
     const next: Partial<FormState> = {};
-    if (!isSafeName(form.name)) {
-      next.name = "Enter a valid name (letters only, 2–80 characters)";
-    }
-    if (!isSafeEmail(form.email)) {
-      next.email = "Enter a valid email address";
-    }
-    if (!isSafePhone(form.phone)) {
-      next.phone = "Enter a valid US phone number";
-    }
-    if (!isSafeVin(form.vin)) {
-      next.vin = "Enter a valid 17-character VIN (no I, O, or Q)";
+    for (const issue of result.error.issues) {
+      const key = issue.path[0];
+      if (key === "name" || key === "email" || key === "phone" || key === "vin") {
+        next[key] = issue.message;
+      }
     }
     setErrors(next);
-    return Object.keys(next).length === 0;
+    return false;
   }
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!validateForm()) return;
-    setNotifyDone(false);
-    setStep("notify");
-    setVinInput(sanitizeVin(form.vin));
-    setVinStatus("idle");
-    setOpen(true);
-    window.setTimeout(() => {
-      setNotifyDone(true);
-      setStep("validate");
-    }, 900);
+    setFormError(null);
+    if (!validateFormLocal()) return;
+
+    setSubmitting(true);
+    try {
+      const result = await handleReportRequest(form);
+      if (!result.success) {
+        setFormError(result.error);
+        return;
+      }
+
+      setNotifyDone(false);
+      setStep("notify");
+      setVinInput(sanitizeVin(form.vin));
+      setVinStatus("idle");
+      setVinError(null);
+      setVehicle(null);
+      setGeneratingError(null);
+      setOpen(true);
+
+      window.setTimeout(() => {
+        setNotifyDone(true);
+        setStep("validate");
+      }, 700);
+    } catch {
+      setFormError("We could not start your request. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
-  function continueFromVin() {
-    const cleaned = sanitizeVin(vinInput);
+  async function continueFromVin() {
+    const cleaned = normalizeVin(vinInput);
     setVinInput(cleaned);
-    setVinStatus("loading");
+    setVinError(null);
 
-    window.setTimeout(() => {
-      if (!isSafeVin(cleaned)) {
+    const localErr = getVinValidationError(cleaned);
+    if (localErr) {
+      setVinStatus("invalid");
+      setVinError(localErr);
+      return;
+    }
+
+    setVinStatus("loading");
+    try {
+      const result = await verifyClearVinVin(cleaned);
+      if (!result.success) {
         setVinStatus("invalid");
+        setVinError(result.error || "VIN is invalid — enter a valid VIN.");
         return;
       }
       setVinStatus("valid");
+      setVehicle({
+        year: result.year,
+        make: result.make,
+        model: result.model,
+      });
       setForm((prev) => ({ ...prev, vin: cleaned }));
       window.setTimeout(() => {
         setStep("payment");
-        setVinStatus("idle");
-      }, 900);
-    }, 1100);
+      }, 700);
+    } catch {
+      setVinStatus("invalid");
+      setVinError("VIN is invalid — enter a valid VIN.");
+    }
   }
 
-  function completePayment() {
-    setPaying(true);
-    window.setTimeout(() => {
-      const report = createDummyReport({
-        name: sanitizeName(form.name).trim(),
-        email: sanitizeEmail(form.email),
-        phone: sanitizePhone(form.phone),
-        vin: sanitizeVin(vinInput || form.vin),
+  async function onPaymentSuccess(paymentIntentId: string) {
+    setStep("generating");
+    setGeneratingError(null);
+    const vin = normalizeVin(vinInput || form.vin);
+
+    try {
+      const report = await fetchClearVinReport(vin);
+      if (!report.success || !report.html) {
+        setGeneratingError(
+          report.error ||
+            "We could not retrieve your report. Please contact support.",
+        );
+        return;
+      }
+
+      const finalize = await finalizeReportPurchase({
+        html: report.html,
+        vin,
+        clearvinReportId: report.reportId,
+        customerEmail: form.email,
+        customerDisplayName: form.name,
+        customerPhone: form.phone,
+        stripePaymentIntentId: paymentIntentId,
+        vehicleYear: vehicle?.year,
+        vehicleMake: vehicle?.make,
+        vehicleModel: vehicle?.model,
       });
-      sessionStorage.setItem(REPORT_STORAGE_KEY, JSON.stringify(report));
-      setPaying(false);
+
+      if (!finalize.success) {
+        setGeneratingError(finalize.error);
+        return;
+      }
+
       setOpen(false);
-      router.push("/report-preview");
-    }, 1200);
+      router.push(
+        `/report-preview?token=${encodeURIComponent(finalize.token)}&vin=${encodeURIComponent(vin)}`,
+      );
+    } catch {
+      setGeneratingError(
+        "Something went wrong while preparing your report. Please contact support.",
+      );
+    }
   }
 
   return (
@@ -185,6 +263,19 @@ export function CtaGetYourReport() {
             Enter your details and VIN to start a guided MotoVehical report for
             any passenger vehicle titled in the United States.
           </p>
+          {isClearVinTestMode() ? (
+            <p className="mt-3 rounded-xl bg-secondary px-3 py-2 text-xs text-muted-foreground">
+              Dev/test mode: use an approved ClearVIN test VIN such as{" "}
+              <button
+                type="button"
+                className="font-mono font-medium text-accent underline-offset-2 hover:underline"
+                onClick={() => updateField("vin", DEMO_TEST_VIN)}
+              >
+                {DEMO_TEST_VIN}
+              </button>
+              .
+            </p>
+          ) : null}
 
           <form onSubmit={onSubmit} className="mt-8 space-y-4" noValidate>
             <Field
@@ -225,17 +316,30 @@ export function CtaGetYourReport() {
               value={form.vin}
               error={errors.vin}
               onChange={(v) => updateField("vin", v)}
-              placeholder={DEMO_VIN}
+              placeholder={DEMO_TEST_VIN}
               autoComplete="off"
               className="font-mono tracking-wide uppercase"
               maxLength={17}
             />
+            {formError ? (
+              <p className="text-sm text-destructive" role="alert">
+                {formError}
+              </p>
+            ) : null}
             <Button
               type="submit"
               className="mt-2 h-12 w-full rounded-full text-base font-bold sm:w-auto sm:px-10"
               size="lg"
+              disabled={submitting}
             >
-              Get Report
+              {submitting ? (
+                <>
+                  <Loader2 className="animate-spin" />
+                  Submitting…
+                </>
+              ) : (
+                "Get Report"
+              )}
             </Button>
           </form>
         </div>
@@ -244,20 +348,21 @@ export function CtaGetYourReport() {
       <Dialog
         open={open}
         onOpenChange={(next) => {
+          if (step === "generating") return;
           setOpen(next);
           if (!next) setVinStatus("idle");
         }}
       >
         <DialogContent
           className="gap-5 p-6 sm:max-w-xl sm:p-8"
-          showCloseButton
+          showCloseButton={step !== "generating"}
         >
           {step === "notify" && (
             <>
               <DialogHeader>
-                <DialogTitle className="text-xl">Notifying owner…</DialogTitle>
+                <DialogTitle className="text-xl">Saving your request…</DialogTitle>
                 <DialogDescription className="text-sm">
-                  Simulating an ownership-notification email for demo purposes.
+                  We&apos;re notifying our team and preparing the VIN check step.
                 </DialogDescription>
               </DialogHeader>
               <div className="flex items-center gap-3 rounded-xl bg-secondary px-4 py-6 text-secondary-foreground">
@@ -268,8 +373,8 @@ export function CtaGetYourReport() {
                 )}
                 <p className="text-sm font-medium">
                   {notifyDone
-                    ? "Notification sent (dummy)."
-                    : "Sending notification…"}
+                    ? "Request saved. Continue to Check VIN."
+                    : "Saving request…"}
                 </p>
               </div>
             </>
@@ -279,26 +384,35 @@ export function CtaGetYourReport() {
             <>
               <DialogHeader>
                 <DialogTitle className="text-xl md:text-2xl">
-                  Validate VIN
+                  Check VIN
                 </DialogTitle>
                 <DialogDescription className="text-sm md:text-[15px]">
-                  Confirm the 17-character VIN. Use any valid-looking VIN or{" "}
-                  <button
-                    type="button"
-                    className="font-medium text-accent underline-offset-2 hover:underline"
-                    onClick={() => {
-                      setVinInput(DEMO_VIN);
-                      setVinStatus("idle");
-                    }}
-                  >
-                    {DEMO_VIN}
-                  </button>
-                  .
+                  Confirm the 17-character VIN with ClearVIN before payment.
+                  {isClearVinTestMode() ? (
+                    <>
+                      {" "}
+                      Test VIN:{" "}
+                      <button
+                        type="button"
+                        className="font-medium text-accent underline-offset-2 hover:underline"
+                        onClick={() => {
+                          setVinInput(DEMO_TEST_VIN);
+                          setVinStatus("idle");
+                          setVinError(null);
+                        }}
+                      >
+                        {DEMO_TEST_VIN}
+                      </button>
+                    </>
+                  ) : null}
                 </DialogDescription>
               </DialogHeader>
 
               <div className="space-y-3">
-                <Label htmlFor="modal-vin" className="text-xs font-semibold tracking-wide uppercase">
+                <Label
+                  htmlFor="modal-vin"
+                  className="text-xs font-semibold tracking-wide uppercase"
+                >
                   VIN
                 </Label>
                 <Input
@@ -307,6 +421,7 @@ export function CtaGetYourReport() {
                   onChange={(e) => {
                     setVinInput(sanitizeVin(e.target.value));
                     setVinStatus("idle");
+                    setVinError(null);
                   }}
                   className="h-12 font-mono text-base tracking-wide uppercase"
                   maxLength={17}
@@ -317,19 +432,23 @@ export function CtaGetYourReport() {
                 {vinStatus === "loading" ? (
                   <div className="flex items-center gap-2 rounded-xl bg-secondary px-4 py-3 text-sm text-secondary-foreground">
                     <Loader2 className="size-4 animate-spin text-accent" />
-                    We are checking your VIN number…
+                    Checking your VIN with ClearVIN…
                   </div>
                 ) : null}
                 {vinStatus === "valid" ? (
                   <div className="flex items-center gap-2 rounded-xl bg-success/10 px-4 py-3 text-sm text-foreground">
                     <CheckCircle2 className="size-4 text-success" />
-                    Your VIN number is valid/correct. Moving to payment page.
+                    VIN is valid — continue to payment
+                    {vehicle?.year || vehicle?.make || vehicle?.model
+                      ? ` (${[vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" ")})`
+                      : ""}
+                    .
                   </div>
                 ) : null}
                 {vinStatus === "invalid" ? (
                   <div className="flex items-center gap-2 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
-                    <XCircle className="size-4" />
-                    Please update your VIN number; it is incorrect.
+                    <XCircle className="size-4 shrink-0" />
+                    {vinError || "VIN is invalid — enter a valid VIN."}
                   </div>
                 ) : null}
               </div>
@@ -341,7 +460,14 @@ export function CtaGetYourReport() {
                   onClick={continueFromVin}
                   disabled={vinStatus === "loading" || vinStatus === "valid"}
                 >
-                  Continue to payment
+                  {vinStatus === "loading" ? (
+                    <>
+                      <Loader2 className="animate-spin" />
+                      Checking…
+                    </>
+                  ) : (
+                    "Check VIN"
+                  )}
                 </Button>
               </DialogFooter>
             </>
@@ -352,73 +478,73 @@ export function CtaGetYourReport() {
               <DialogHeader>
                 <DialogTitle className="text-xl">Checkout</DialogTitle>
                 <DialogDescription>
-                  Stripe Payment Element mock — no real charges in this demo.
+                  Secure Stripe payment — card only, no billing address required.
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="space-y-3">
-                <div className="rounded-xl border border-border bg-card p-4">
-                  <div className="mb-3 flex items-center justify-between text-sm">
+              <div className="space-y-4">
+                <div className="rounded-xl border border-border bg-card p-4 text-sm">
+                  <div className="mb-3 flex items-center justify-between">
                     <span className="font-medium">MotoVehical Full Report</span>
-                    <span className="font-bold">$69</span>
+                    <span className="font-bold">{REPORT_PRICE_DISPLAY}</span>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="card">Card number</Label>
-                    <Input
-                      id="card"
-                      placeholder="4242 4242 4242 4242"
-                      className="h-11"
-                      defaultValue="4242 4242 4242 4242"
-                    />
-                    <div className="grid grid-cols-2 gap-2">
-                      <Input
-                        placeholder="MM / YY"
-                        defaultValue="12 / 28"
-                        className="h-11"
-                      />
-                      <Input placeholder="CVC" defaultValue="123" className="h-11" />
-                    </div>
-                  </div>
+                  <p>
+                    <span className="text-muted-foreground">Name:</span>{" "}
+                    {form.name}
+                  </p>
+                  <p className="mt-1">
+                    <span className="text-muted-foreground">Email:</span>{" "}
+                    {form.email}
+                  </p>
+                  <p className="mt-1 font-mono text-xs">
+                    <span className="font-sans text-muted-foreground">VIN:</span>{" "}
+                    {normalizeVin(vinInput || form.vin)}
+                  </p>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
-                  <PayAffordance
-                    icon={<CreditCard className="size-4" />}
-                    label="Card"
-                    active
-                  />
-                  <PayAffordance
-                    icon={<span className="text-xs font-bold">Link</span>}
-                    label="Link"
-                  />
-                  <PayAffordance
-                    icon={<WalletCards className="size-4" />}
-                    label="Apple / GPay"
-                  />
-                </div>
+                <PaymentWrapper
+                  firstName={firstName}
+                  lastName={lastName || "Customer"}
+                  email={form.email}
+                  phone={form.phone}
+                  vin={normalizeVin(vinInput || form.vin)}
+                  enabled
+                  onSuccess={onPaymentSuccess}
+                />
+
                 <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <ShieldCheck className="size-3.5" />
-                  Wallet buttons are UI affordances only — no live Stripe yet.
+                  Payments are processed securely by Stripe.
                 </p>
               </div>
+            </>
+          )}
 
-              <DialogFooter>
-                <Button
-                  type="button"
-                  className="h-12 rounded-full px-8 font-bold"
-                  onClick={completePayment}
-                  disabled={paying}
-                >
-                  {paying ? (
-                    <>
-                      <Loader2 className="animate-spin" />
-                      Processing…
-                    </>
-                  ) : (
-                    "Pay $69"
-                  )}
-                </Button>
-              </DialogFooter>
+          {step === "generating" && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="text-xl">
+                  Preparing your report
+                </DialogTitle>
+                <DialogDescription>
+                  Verifying payment and fetching your ClearVIN report. Keep this
+                  tab open…
+                </DialogDescription>
+              </DialogHeader>
+              <div className="flex flex-col items-center gap-4 py-6">
+                {generatingError ? (
+                  <p className="text-center text-sm text-destructive" role="alert">
+                    {generatingError}
+                  </p>
+                ) : (
+                  <>
+                    <Loader2 className="size-10 animate-spin text-accent" />
+                    <p className="text-sm text-muted-foreground">
+                      Generating your vehicle history report…
+                    </p>
+                  </>
+                )}
+              </div>
             </>
           )}
         </DialogContent>
@@ -465,30 +591,6 @@ function Field({
         onChange={(e) => onChange(e.target.value)}
       />
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
-    </div>
-  );
-}
-
-function PayAffordance({
-  icon,
-  label,
-  active,
-}: {
-  icon: ReactNode;
-  label: string;
-  active?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex flex-col items-center gap-1 rounded-xl border px-2 py-3 text-[11px] font-medium",
-        active
-          ? "border-accent bg-secondary text-accent"
-          : "border-border bg-background text-muted-foreground",
-      )}
-    >
-      {icon}
-      {label}
     </div>
   );
 }

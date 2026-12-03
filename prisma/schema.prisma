@@ -16,6 +16,7 @@ model Report {
   firstName String
   lastName  String
   email     String
+  phone     String?
   vinNumber String
   createdAt DateTime @default(now())
 }
@@ -25,6 +26,8 @@ model Payment {
   firstName String
   lastName  String
   email     String
+  phone     String?
+  vin       String?
   plan      String?
   orderID   String?       @unique
   status    ReportStatus?
@@ -42,7 +45,9 @@ model Contact {
   firstName String
   lastName  String
   email     String
-  vnnumber  String
+  /// Legacy column — stores phone (or VIN when provided).
+  vnnumber  String   @default("")
+  phone     String?
   message   String?
   createdAt DateTime @default(now())
 }
