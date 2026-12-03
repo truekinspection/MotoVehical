@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { Loader2 } from "lucide-react";
 import { Footer } from "@/components/footer";
 import { Navbar } from "@/components/navbar";
 import { AccountActivityClient } from "./account-activity-client";
@@ -14,7 +16,15 @@ export default function AccountActivityPage() {
     <>
       <Navbar />
       <main className="min-h-screen flex-1">
-        <AccountActivityClient />
+        <Suspense
+          fallback={
+            <div className="flex min-h-[50vh] items-center justify-center">
+              <Loader2 className="size-8 animate-spin text-accent" />
+            </div>
+          }
+        >
+          <AccountActivityClient />
+        </Suspense>
       </main>
       <Footer />
     </>

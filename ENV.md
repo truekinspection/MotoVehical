@@ -24,8 +24,10 @@ Copy into `.env` / Vercel project settings. Never commit secrets.
 |---|---|
 | `STRIPE_SECRET_KEY` | Server-only secret (`sk_test_…` / `sk_live_…`) |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Client publishable key (`pk_test_…` / `pk_live_…`) |
+| `NEXT_PUBLIC_REPORT_PRICE_CENTS` | Report price in cents (default `6900` = $69). Used by UI + PaymentIntent. |
+| `NEXT_PUBLIC_REPORT_CURRENCY` | ISO currency code (default `usd`) |
 
-Report price is fixed in code at **$69** (`6900` cents).
+Example: set `NEXT_PUBLIC_REPORT_PRICE_CENTS=4900` for **$49**. Restart `next dev` after changing.
 
 ## ClearVIN
 

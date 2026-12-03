@@ -1,9 +1,10 @@
 import { Reveal } from "@/components/reveal";
 import { PricingMinimal } from "@/components/ui/pricing-minimal";
+import { REPORT_PRICE_DISPLAY } from "@/lib/constants";
 
 const plan = {
   name: "Full Vehicle Report",
-  price: "$69",
+  price: REPORT_PRICE_DISPLAY,
   description:
     "One complete USA VIN inspection report — the history signals that matter before you buy.",
   cta: "Get Report",

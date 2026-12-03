@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -77,13 +77,8 @@ async function loadProductionStats(params: {
 }
 
 export function AccountActivityClient() {
-  const today = useMemo(() => new Date(), []);
-  const defaultFrom = useMemo(
-    () => formatDateISO(addDays(today, -30)),
-    [today],
-  );
-  const defaultTo = useMemo(() => formatDateISO(today), [today]);
-
+  // Dates must be set in useEffect — `new Date()` during prerender fails Next.js Cache Components.
+  const [today, setToday] = useState<Date | null>(null);
   const [dailyTotal, setDailyTotal] = useState<number | null>(null);
   const [weeklyTotal, setWeeklyTotal] = useState<number | null>(null);
   const [monthlyTotal, setMonthlyTotal] = useState<number | null>(null);
@@ -91,8 +86,8 @@ export function AccountActivityClient() {
   const [summaryError, setSummaryError] = useState("");
 
   const [granularity, setGranularity] = useState<StatsGranularity>("day");
-  const [fromDate, setFromDate] = useState(defaultFrom);
-  const [toDate, setToDate] = useState(defaultTo);
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [tableRows, setTableRows] = useState<StatsRow[]>([]);
   const [tableLoading, setTableLoading] = useState(true);
   const [tableError, setTableError] = useState("");
@@ -109,12 +104,20 @@ export function AccountActivityClient() {
   const [pdfObjectUrl, setPdfObjectUrl] = useState<string | null>(null);
 
   useEffect(() => {
+    const now = new Date();
+    setToday(now);
+    setFromDate(formatDateISO(addDays(now, -30)));
+    setToDate(formatDateISO(now));
+  }, []);
+
+  useEffect(() => {
     return () => {
       if (pdfObjectUrl) URL.revokeObjectURL(pdfObjectUrl);
     };
   }, [pdfObjectUrl]);
 
   const loadSummary = useCallback(async () => {
+    if (!today) return;
     setSummaryLoading(true);
     setSummaryError("");
     try {
@@ -159,6 +162,7 @@ export function AccountActivityClient() {
   }, [today]);
 
   const loadTable = useCallback(async () => {
+    if (!fromDate || !toDate) return;
     setTableLoading(true);
     setTableError("");
     try {
