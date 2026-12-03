@@ -37,6 +37,7 @@ import {
   sanitizePhone,
   sanitizeVin,
 } from "@/lib/input-sanitize";
+import { Reveal } from "@/components/reveal";
 import { cn } from "@/lib/utils";
 
 type FormState = {
@@ -161,7 +162,7 @@ export function CtaGetYourReport() {
 
   return (
     <section id="get-report" className="bg-background py-14 md:py-20">
-      <div className="mx-auto grid max-w-7xl overflow-hidden rounded-[1.5rem] bg-muted/60 lg:grid-cols-2">
+      <Reveal className="mx-auto grid max-w-7xl overflow-hidden rounded-[1.5rem] bg-muted/60 lg:grid-cols-2">
         <div className="relative min-h-70 bg-brand-blue-ghost sm:min-h-90 lg:min-h-full">
           <Image
             src="https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1400&q=80"
@@ -238,7 +239,7 @@ export function CtaGetYourReport() {
             </Button>
           </form>
         </div>
-      </div>
+      </Reveal>
 
       <Dialog
         open={open}

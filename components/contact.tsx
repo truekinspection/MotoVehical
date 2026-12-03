@@ -1,5 +1,6 @@
 "use client";
 
+import { Reveal } from "@/components/reveal";
 import { ContactSectionWithShader } from "@/components/ui/contact-section-with-shader";
 
 const testimonials = [
@@ -26,16 +27,18 @@ const testimonials = [
 export function Contact() {
   return (
     <div id="contact">
-      <ContactSectionWithShader
-        testimonials={testimonials}
-        shaderColors={[
-          "var(--brand-orange)",
-          "var(--brand-orange-hover)",
-          "var(--brand-blue)",
-          "var(--brand-blue-dark)",
-          "var(--brand-blue-ghost)",
-        ]}
-      />
+      <Reveal>
+        <ContactSectionWithShader
+          testimonials={testimonials}
+          shaderColors={[
+            "var(--brand-orange)",
+            "var(--brand-orange-hover)",
+            "var(--brand-blue)",
+            "var(--brand-blue-dark)",
+            "var(--brand-blue-ghost)",
+          ]}
+        />
+      </Reveal>
     </div>
   );
 }

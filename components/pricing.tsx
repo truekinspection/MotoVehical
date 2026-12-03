@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/reveal";
 import { PricingMinimal } from "@/components/ui/pricing-minimal";
 
 const plan = {
@@ -23,11 +24,13 @@ const plan = {
 export function Pricing() {
   return (
     <div id="pricing">
-      <PricingMinimal
-        heading="One Report. Everything You Need Before You Buy."
-        subheading="Simple pricing for a full Motov vehicle history report — no packed tiers, no surprise upsells in this demo."
-        plans={[plan]}
-      />
+      <Reveal>
+        <PricingMinimal
+          heading="One Report. Everything You Need Before You Buy."
+          subheading="Simple pricing for a full Motov vehicle history report — no packed tiers, no surprise upsells in this demo."
+          plans={[plan]}
+        />
+      </Reveal>
     </div>
   );
 }

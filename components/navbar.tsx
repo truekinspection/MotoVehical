@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Reveal } from "@/components/reveal";
 import { cn } from "@/lib/utils";
 import {
   MobileNav,

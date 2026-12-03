@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/reveal";
 import { SimpleFooterWithFourGrids } from "@/components/ui/simple-footer-with-four-grids";
 
 const columns = [
@@ -13,30 +14,37 @@ const columns = [
     ],
   },
   {
-    title: "Socials",
-    links: [
-      { title: "Facebook", href: "https://facebook.com" },
-      { title: "Instagram", href: "https://instagram.com" },
-      { title: "X / Twitter", href: "https://x.com" },
-      { title: "LinkedIn", href: "https://linkedin.com" },
-    ],
-  },
-  {
     title: "Legal",
     links: [
       { title: "Terms of Service", href: "/terms" },
+      { title: "Privacy Policy", href: "/privacy" },
       { title: "Refund Policy", href: "/refund-policy" },
-      { title: "Sample Report", href: "/sample" },
     ],
   },
 ];
 
+const socials = [
+  { name: "Facebook" as const, href: "https://facebook.com" },
+  { name: "Instagram" as const, href: "https://instagram.com" },
+  { name: "X" as const, href: "https://x.com" },
+];
+
+const contact = {
+  phone: "+1 4065059131",
+  email: "contact.motovehicle@gmail.com",
+  address: "1001 S. Main St. STE 13259 Kalispell, MT 59901",
+};
+
 export function Footer() {
   return (
-    <SimpleFooterWithFourGrids
-      brandName="MotoVehical"
-      tagline="Decode any USA VIN into a clear pre-purchase history report — before you put money down."
-      columns={columns}
-    />
+    <Reveal>
+      <SimpleFooterWithFourGrids
+        brandName="MotoVehical"
+        tagline="Decode any USA VIN into a clear pre-purchase history report — before you put money down."
+        columns={columns}
+        socials={socials}
+        contact={contact}
+      />
+    </Reveal>
   );
 }

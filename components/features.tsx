@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Reveal } from "@/components/reveal";
 import { cn } from "@/lib/utils";
 
 const TAB_DURATION_MS = 4000;
@@ -105,7 +106,7 @@ export function Features() {
   return (
     <section id="services" className="bg-brand-blue-ghost/50 py-16 md:py-20">
       <div className="mx-auto max-w-7xl px-5 md:px-8 xl:px-10">
-        <div className="mx-auto max-w-3xl text-center">
+        <Reveal className="mx-auto max-w-3xl text-center">
           <h2 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">
             Always Check the History of a Car Before Buying It
           </h2>
@@ -113,7 +114,7 @@ export function Features() {
             Every MotoVehical report turns one VIN into clear USA vehicle history
             signals — mileage, owners, titles, damage, recalls, and value.
           </p>
-        </div>
+        </Reveal>
 
         {/* Single animation clock — drives advance for desktop + mobile fills */}
         <span
@@ -207,7 +208,7 @@ export function Features() {
           })}
         </div>
 
-        <div className="mt-8 grid items-center gap-6 lg:mt-12 lg:grid-cols-[1.15fr_0.85fr] lg:gap-10">
+        <Reveal className="mt-8 grid items-center gap-6 lg:mt-12 lg:grid-cols-[1.15fr_0.85fr] lg:gap-10">
           <div className="overflow-hidden rounded-2xl bg-white p-3 shadow-[var(--brand-shadow-md)] ring-1 ring-black/5 sm:p-4">
             <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-muted">
               <Image
@@ -241,7 +242,7 @@ export function Features() {
               <ArrowRight data-icon="inline-end" />
             </Button>
           </div>
-        </div>
+        </Reveal>
       </div>
     </section>
   );
